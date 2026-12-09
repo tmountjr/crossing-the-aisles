@@ -67,10 +67,10 @@ export default function Page() {
           are, what they stand for, and how they vote on important issues.
         </p>
         <p>
-          To achieve this mission, we gather information from a variety of
-          sources, including official government websites, news outlets, and
-          other reliable sources. We then organize and present this information
-          in an easy-to-use format that is accessible to everyone.
+          To achieve this mission, we gather information from official
+          Congressional records, collected by the open-source @unitedstates
+          project (see Data Sources below). We then organize and present this
+          information in an easy-to-use format that is accessible to everyone.
         </p>
         <p>
           The metric we focus on is <strong>crossing the aisle</strong>: how
@@ -100,6 +100,10 @@ export default function Page() {
             <strong>contested</strong>. A legislator who voted with the other
             party&apos;s majority <strong>crossed the aisle</strong>; one who
             voted with their own party&apos;s majority stayed with their party.
+          </li>
+          <li className="ml-10">
+            If either party split evenly, it has no majority position, so the
+            vote isn&apos;t contested and nobody crosses the aisle on it.
           </li>
         </ul>
         <p>
