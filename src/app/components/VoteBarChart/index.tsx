@@ -3,13 +3,9 @@
 import { Bar } from "react-chartjs-2";
 import { useColorScheme } from "@/exports/colors";
 import NavButton from "@/app/components/NavButton";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { ChartData, ChartOptions } from "chart.js";
-import { fetchBplData } from "@/server/actions/brokePartyLinesFull";
-import type {
-  BrokePartyLinesData,
-  BrokePartyLinesFilters,
-} from "@/db/queries/partylineFull";
+import type { LegislatorSummary } from "@/db/queries/legislators";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -41,31 +37,33 @@ interface Reducer {
   backgroundColors: string[];
 }
 
-const VoteBarChart: React.FC<BrokePartyLinesFilters> = ({
-  state,
-  chamber,
-  party,
-  legislatorIds,
-}) => {
+interface VoteBarChartProps {
+  congress: number;
+  members: LegislatorSummary[];
+}
+
+const crossingRate = (m: LegislatorSummary) => m.crossed / m.contested;
+
+const VoteBarChart: React.FC<VoteBarChartProps> = ({ members }) => {
   const [page, setPage] = useState(0);
-  const [recordCount, setRecordCount] = useState(0);
-  const [bplData, setBplData] = useState<BrokePartyLinesData[]>([]);
   const [displayData, setDisplayData] = useState<ChartData<"bar">>();
   const [displayOptions, setDisplayOptions] = useState<ChartOptions<"bar">>();
   const [sortOrder, setSortOrder] = useState("desc");
 
   const colorScheme = useColorScheme();
 
-  // Run an effect when the filters change.
-  useEffect(() => {
-    fetchBplData({ state, chamber, party, legislatorIds, sortOrder }).then(
-      (filteredData) => {
-        setBplData(filteredData);
-        setRecordCount(filteredData.length);
-        setPage(0);
-      }
+  const bplData = useMemo(() => {
+    const scored = members.filter((m) => m.contested > 0);
+    const direction = sortOrder === "asc" ? 1 : -1;
+    return scored.sort(
+      (a, b) =>
+        direction * (crossingRate(a) - crossingRate(b)) ||
+        a.name.localeCompare(b.name)
     );
-  }, [state, chamber, party, legislatorIds, sortOrder]);
+  }, [members, sortOrder]);
+  const recordCount = bplData.length;
+
+  useEffect(() => setPage(0), [members, sortOrder]);
 
   // Don't re-fetch the data when just the page changes, but do reslice the original
   // data. Also watch the color scheme for changes and rebuild the data and options if it changes.
@@ -80,10 +78,10 @@ const VoteBarChart: React.FC<BrokePartyLinesFilters> = ({
       paginatedData.reduce<Reducer>(
         (acc, curr) => {
           acc.labels.push(
-            `${curr.name} - ${curr.brokePartyLineCount} / ${curr.totalVoteCount}`
+            `${curr.name} (${curr.chamber === "s" ? "Sen." : "Rep."}) - ${curr.crossed} / ${curr.contested}`
           );
-          acc.normalizedValues.push(curr.brokePartyLinePercent * 100);
-          acc.backgroundColors.push(colorScheme[curr.party]);
+          acc.normalizedValues.push(crossingRate(curr) * 100);
+          acc.backgroundColors.push(colorScheme[curr.party] || colorScheme.I);
 
           return acc;
         },
@@ -98,7 +96,7 @@ const VoteBarChart: React.FC<BrokePartyLinesFilters> = ({
       labels,
       datasets: [
         {
-          label: "Breaks from Party (%)",
+          label: "Crossed the aisle (% of contested votes)",
           data: normalizedValues,
           backgroundColor: backgroundColors,
           borderColor: "white",
@@ -114,7 +112,7 @@ const VoteBarChart: React.FC<BrokePartyLinesFilters> = ({
       scales: {
         x: {
           min: 0,
-          max: 100,
+          suggestedMax: 10,
           grid: { color: colorScheme.gridX },
         },
         y: {
@@ -136,28 +134,26 @@ const VoteBarChart: React.FC<BrokePartyLinesFilters> = ({
       <div className="mt-10 lg:mt-20 lg:max-w-[768px] m-auto">
         <h2 className="text-center text-xl font-bold">Explanation</h2>
         <p className="mt-2">
-          Each bar on this chart represents the percentage of votes where the
-          legislator crossed party lines. A more detailed description of the
-          methodology can be found{" "}
+          Each bar shows how often a legislator crossed the aisle: on{" "}
+          <strong>contested</strong> roll calls, where most Democrats and most
+          Republicans voted opposite ways, the share of votes where they sided
+          with the other party&apos;s majority. Independents are scored against
+          the party they caucus with. The label shows crossings out of
+          contested votes. The full methodology is{" "}
           <Link
             className="underline"
-            href="/about#what-is-a-party-line-vote"
-            rel="noopener noreferer"
+            href="/about#what-is-crossing-the-aisle"
+            rel="noopener noreferrer"
           >
-            here
+            on the About page
           </Link>
-          , but to put it simply, a vote is considered a &quot;party line&quot;
-          vote when the lawmaker <strong>does not vote &quot;Nay&quot;</strong>{" "}
-          on a bill advanced by their own party,{" "}
-          <strong>OR does not vote &quot;Yea&quot;</strong> on a bill advanced
-          by the opposition party.
+          .
         </p>
         <p className="mt-2">
-          Because the chart can in theory mix Senate and House legislators, and
-          because not all legislators vote on all issues, the data is shown as a
-          normalized percentage of votes cast by that legislator. This ensures
-          that the scales between Seantors and Representatives on the same chart
-          are an apples-to-apples comparison.
+          Votes where both parties&apos; majorities agreed are bipartisan and
+          don&apos;t count either way, and neither do missed votes. Because
+          the rate is a share of each legislator&apos;s own contested votes,
+          Senators and Representatives can be compared on the same chart.
         </p>
       </div>
       {displayData && (

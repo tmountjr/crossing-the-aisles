@@ -1,26 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Announcement } from "@/exports/metadata";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faShuffle, faBell } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
+import { congressName } from "@/lib/format";
+import { congressPath } from "@/lib/routes";
 
-export const menuLinks = [
-  { url: "/", name: "Home" },
-  { url: "/nominations", name: "Senate Nominations" },
-  { url: "/bills", name: "Bills" },
-  { url: "/about", name: "About This Site" },
+const SECTIONS = [
+  { path: "", name: "Home" },
+  { path: "/nominations", name: "Senate Nominations" },
+  { path: "/bills", name: "Bills" },
 ];
 
-const Header: React.FC<{ announcements: Announcement[] }> = ({
-  announcements = [],
-}) => {
+const switchCongressPath = (pathname: string, congress: number) => {
+  const rest = pathname.replace(/^\/congress\/\d+/, "");
+  const section = rest.match(/^\/(bills|nominations)\/[^/]+$/);
+  return congressPath(congress, section && !rest.endsWith("/summary") ? `/${section[1]}` : rest);
+};
+
+const Header: React.FC<{
+  announcements: Announcement[];
+  congresses: number[];
+}> = ({ announcements = [], congresses }) => {
   const [aOpen, setAOpen] = useState(false);
+  const router = useRouter();
 
   const pathname = usePathname();
-  const firstLevel = `/${pathname.split("/")[1]}`;
+  const match = pathname.match(/^\/congress\/(\d+)(\/[^/]*)?/);
+  const current = match ? Number(match[1]) : congresses[0];
+  const section = match ? match[2] ?? "" : null;
+
+  const menuLinks = [
+    ...SECTIONS.map(({ path, name }) => ({
+      url: congressPath(current, path),
+      name,
+      active: section === path,
+    })),
+    { url: "/about", name: "About This Site", active: pathname === "/about" },
+  ];
 
   const filteredAnnouncements = announcements.filter(
     (x) => x.expires >= Date.now()
@@ -37,11 +57,30 @@ const Header: React.FC<{ announcements: Announcement[] }> = ({
         </div>
         <nav>
           <ul className="flex space-x-3 sm:space-x-4 items-center-safe">
-            {menuLinks.map((linkObject, index) => (
+            <li>
+              <label className="sr-only" htmlFor="congress-picker">
+                Congress
+              </label>
+              <select
+                id="congress-picker"
+                className="border border-gray-300 rounded-md px-1 py-0.5 bg-white text-gray-950 dark:bg-gray-800 dark:text-white"
+                value={current}
+                onChange={(e) =>
+                  router.push(switchCongressPath(pathname, Number(e.target.value)))
+                }
+              >
+                {congresses.map((c) => (
+                  <option key={c} value={c}>
+                    {congressName(c)}
+                  </option>
+                ))}
+              </select>
+            </li>
+            {menuLinks.map((linkObject) => (
               <li
-                key={index}
+                key={linkObject.name}
                 className={`hover:underline cursor-pointer ${
-                  firstLevel === linkObject.url ? "font-bold" : ""
+                  linkObject.active ? "font-bold" : ""
                 }`}
               >
                 <Link href={linkObject.url}>{linkObject.name}</Link>

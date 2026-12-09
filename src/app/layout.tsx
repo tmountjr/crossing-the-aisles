@@ -10,7 +10,8 @@ import "@/app/globals.css";
 
 import { config } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
-import { lastUpdateDate } from "@/server/actions/lastUpdate";
+import { getSiteMeta } from "@/db/queries/congress";
+import { formatDateTime } from "@/lib/format";
 config.autoAddCss = false;
 
 const geistSans = Geist({
@@ -38,15 +39,13 @@ export const metadata: Metadata = {
   },
 };
 
-// Revalidate at most every 1 hour.
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const { announcements }: SiteMetadata = siteMetadata;
-  const _lastUpdateDate = await lastUpdateDate();
+  const { lastUpdate, congresses } = await getSiteMeta();
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -54,7 +53,7 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <div className="flex flex-col min-h-screen">
-          <Header announcements={announcements} />
+          <Header announcements={announcements} congresses={congresses} />
 
           <main className="flex-grow flex justify-center items-start mt-8">
             <div className="w-full xl:max-w-[1280px] px-4 lg:px-10 mb-[75px]">
@@ -63,7 +62,7 @@ export default async function RootLayout({
             </div>
           </main>
 
-          <Footer updateDate={_lastUpdateDate} />
+          <Footer updateDate={formatDateTime(lastUpdate)} />
         </div>
       </body>
     </html>

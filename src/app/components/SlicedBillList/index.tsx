@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { type BillList } from "@/db/queries/bills";
+import type { BillListItem } from "@/db/queries/rollCalls";
+import { formatDate } from "@/lib/format";
+import { billHref } from "@/lib/routes";
 import Chip, { ChipStyle } from "@/app/components/Chip";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { billCategoryLookup, type BillCategory } from "@/exports/bills";
@@ -19,7 +21,7 @@ const chipStyleLookup: Record<string, ChipStyle> = {
 };
 
 interface BillListProps {
-  slicedBills: Record<BillCategory, BillList>;
+  slicedBills: Partial<Record<BillCategory, BillListItem[]>>;
 }
 
 const allBillCategories: BillCategory[] = Object.keys(
@@ -43,7 +45,6 @@ const SlicedBillList: React.FC<BillListProps> = ({ slicedBills }) => {
   >(initialCategoryAccordions);
 
   const favoriteBills = useFavoriteBills();
-  console.log(`Favorite bills:`, favoriteBills);
 
   const handleCategoryChange = (category: BillCategory) => {
     const accordions = { ...categoryAccordions };
@@ -81,7 +82,7 @@ const SlicedBillList: React.FC<BillListProps> = ({ slicedBills }) => {
       </div>
 
       {/* Actual bills by category */}
-      {(Object.entries(slicedBills) as [BillCategory, BillList][]).map(
+      {(Object.entries(slicedBills) as [BillCategory, BillListItem[]][]).map(
         ([k, v]) => {
           if (categoryFilters.includes(k)) {
             return (
@@ -104,8 +105,8 @@ const SlicedBillList: React.FC<BillListProps> = ({ slicedBills }) => {
                   {v.map((bill) => (
                     <Chip
                       key={bill.billId}
-                      style={chipStyleLookup[bill.sponsorParty!]}
-                      href={`/bills/${bill.billId}`}
+                      style={chipStyleLookup[bill.sponsorCaucus ?? ""] ?? "ind"}
+                      href={billHref(bill.billId)}
                     >
                       <div className="flex flex-row items-center-safe justify-between">
                         <h2 className="text-xl font-bold">{bill.billId}</h2>
@@ -125,16 +126,17 @@ const SlicedBillList: React.FC<BillListProps> = ({ slicedBills }) => {
                       </div>
                       <h3 className="text-md text-gray-700 dark:text-gray-300 italic">
                         {bill.shortTitle ||
-                          bill.title.substring(0, BILL_TITLE_MAX_LENGTH) +
-                            (bill.title.length > BILL_TITLE_MAX_LENGTH
+                          (bill.title ?? "").substring(0, BILL_TITLE_MAX_LENGTH) +
+                            ((bill.title ?? "").length > BILL_TITLE_MAX_LENGTH
                               ? "..."
                               : "")}
                       </h3>
                       <p className="text-md mt-4">
-                        Sponsor: {bill.sponsorName} ({bill.sponsorParty})
+                        Sponsor: {bill.sponsorName ?? "Unknown"}
+                        {bill.sponsorParty && ` (${bill.sponsorParty})`}
                       </p>
                       <p className="text-md mt-4">
-                        Latest Status: {bill.status} as of {bill.statusAt}
+                        Latest Status: {bill.status} as of {formatDate(bill.statusAt)}
                       </p>
                     </Chip>
                   ))}

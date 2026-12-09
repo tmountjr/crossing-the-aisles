@@ -3,7 +3,7 @@
 import { Bar } from "react-chartjs-2";
 import { useColorScheme } from "@/exports/colors";
 import type { ChartData, ChartOptions } from "chart.js";
-import { type NominationVotes } from "@/db/queries/nominations";
+import type { RollCallMember } from "@/db/queries/rollCalls";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -30,7 +30,7 @@ const NORMALIZED_LABELS: Record<string, string> = {
 };
 
 interface VoteStackedBarProps {
-  data: NominationVotes[];
+  data: RollCallMember[];
   groupBy?: "party" | "position";
 }
 
@@ -42,7 +42,7 @@ const VoteStackedBarChart: React.FC<VoteStackedBarProps> = ({
 
   // The filters (changing the primary grouping) really only change which dataset comes first in the
   // pie chart. So we can pre-compute them once as non-state items.
-  let grouped: Record<string, Record<string, NominationVotes[]>>;
+  let grouped: Record<string, Record<string, RollCallMember[]>>;
   const levelTwoLabels = new Set<string>();
 
   if (groupBy === "party") {

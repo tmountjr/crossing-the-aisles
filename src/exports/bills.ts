@@ -1,4 +1,4 @@
-import { type BillList } from "@/db/queries/bills";
+import type { BillListItem } from "@/db/queries/rollCalls";
 
 export const billCategoryLookup = {
   hjres: "House Joint Resolution",
@@ -13,15 +13,14 @@ export const billCategoryLookup = {
 
 export type BillCategory = keyof typeof billCategoryLookup;
 
-export type SlicedBillRecord = Record<BillCategory, BillList>;
+export type SlicedBillRecord = Partial<Record<BillCategory, BillListItem[]>>;
 
-export const sliceBills = (bills: BillList): SlicedBillRecord => {
+export const sliceBills = (bills: BillListItem[]): SlicedBillRecord => {
   const slicedBills = bills.reduce<SlicedBillRecord>((acc, curr) => {
     const { billType } = curr;
     if (billType in billCategoryLookup) {
       const typedBillType = billType as BillCategory;
-      if (!acc[typedBillType]) acc[typedBillType] = [];
-      acc[typedBillType].push(curr);
+      (acc[typedBillType] ??= []).push(curr);
     }
     return acc;
   }, {} as SlicedBillRecord);

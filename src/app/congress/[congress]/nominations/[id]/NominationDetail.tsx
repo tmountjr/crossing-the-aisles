@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import Chip, {type ChipStyle } from "@/app/components/Chip";
-import { type NominationVotes } from "@/db/queries/nominations";
+import type { RollCall, RollCallMember } from "@/db/queries/rollCalls";
+import { congressName, formatDate } from "@/lib/format";
+import { congressPath, legislatorHref } from "@/lib/routes";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAnglesLeft } from "@fortawesome/free-solid-svg-icons";
 import VoteStackedBarChart from "@/app/components/VoteStackedBarChart";
@@ -27,20 +29,20 @@ const NORMALIZED_LABELS: Record<string, string> = {
 };
 
 type PageProps = {
-  data: NominationVotes[];
-  title: string;
-  id: string;
+  rollCall: RollCall;
+  members: RollCallMember[];
 };
 
-const NominationDetail = ({ data, title, id }: PageProps) => {
+const NominationDetail = ({ rollCall, members: data }: PageProps) => {
+  const title = rollCall.nominationTitle ?? "No title found.";
   const [sortType, setSortType] = useState<"party" | "position">("party");
   const [slicedData, setSlicedData] = useState<
-    Record<string, NominationVotes[]>
+    Record<string, RollCallMember[]>
   >({});
 
   useEffect(() => {
     if (!data) return;
-    const _slicedData = data.reduce<Record<string, NominationVotes[]>>((acc, curr) => {
+    const _slicedData = data.reduce<Record<string, RollCallMember[]>>((acc, curr) => {
       if (!(curr[sortType]! in acc)) {
         acc[curr[sortType]!] = [];
       }
@@ -53,12 +55,25 @@ const NominationDetail = ({ data, title, id }: PageProps) => {
 
   return (
     <>
-      <PageHeader title={`Nomination # ${id}`} subtitle={title} />
+      <PageHeader title={`Nomination # ${rollCall.voteId}`} subtitle={title} />
 
       <p className="text-center">
-        <Link href="/nominations">
+        <Link href={congressPath(rollCall.congress, "/nominations")}>
           <FontAwesomeIcon icon={faAnglesLeft} className="fa fa-fw"/> Back to Nomination List
         </Link>
+      </p>
+
+      <p className="text-center mt-4">
+        {formatDate(rollCall.date)}, {congressName(rollCall.congress)}:{" "}
+        <strong>{rollCall.result}</strong>.{" "}
+        {rollCall.contested
+          ? `Contested: most Democrats voted ${rollCall.dPosition} and most Republicans voted ${rollCall.rPosition}.`
+          : "Bipartisan: both parties' majorities voted the same way."}
+        {rollCall.contested &&
+          rollCall.dCrossed + rollCall.rCrossed > 0 &&
+          ` Crossed the aisle: ${rollCall.dCrossed} D, ${rollCall.rCrossed} R.`}
+        {rollCall.vpPosition &&
+          ` The Vice President broke a tie by voting ${rollCall.vpPosition}.`}
       </p>
 
       <section className="flex flex-col gap-2">
@@ -98,8 +113,8 @@ const NominationDetail = ({ data, title, id }: PageProps) => {
                   }
                   return (
                     <Chip
-                      key={vote.legislatorId}
-                      href={`/legislator/${vote.legislatorId}`}
+                      key={vote.bioguideId}
+                      href={legislatorHref(rollCall.congress, vote.bioguideId)}
                       style={style}
                     >
                       {vote.name} ({vote.party}, {vote.state})

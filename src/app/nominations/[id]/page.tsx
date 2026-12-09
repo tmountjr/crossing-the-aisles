@@ -1,50 +1,14 @@
-import { Metadata } from "next";
-import NominationDetail from "./NominationDetail";
-import {
-  fetchNominationTitle,
-  fetchNominationVotes,
-} from "@/server/actions/nominations";
-
-type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+import { notFound, redirect } from "next/navigation";
+import { congressFromId, nominationHref } from "@/lib/routes";
 
 export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata(props: {
-  params: Params
-  searchParams: SearchParams
-}): Promise<Metadata> {
-  const params = await props.params;
-  const { id } = params;
-  const title = await fetchNominationTitle(id);
-
-  return {
-    metadataBase: new URL(process.env.DOMAIN!),
-    title: `Senate Nomination ${id}`,
-    description: `Details for Senate vote ${id}`,
-    openGraph: {
-      title: `Senate Nomation ${id}`,
-      description: title,
-      url: `${process.env.DOMAIN}/nominations/${id}`,
-      type: "website",
-      siteName: "Crossing the Aisles",
-    },
-  };
-};
-
-// Make the page a server component to use different metadata tags.
-export default async function Page(props: {
-  params: Params
-  searchParams: SearchParams
+export default async function OldNominationPage(props: {
+  params: Promise<{ id: string }>;
 }) {
-  const params = await props.params;
-  const { id } = params;
-
-  // Get the data for the page server-side because why not.
-  const data = await fetchNominationVotes(id);
-  const title = await fetchNominationTitle(id);
-
-  return <NominationDetail data={data} title={title} id={id} />;
-};
+  const { id } = await props.params;
+  if (!congressFromId(id)) notFound();
+  redirect(nominationHref(id));
+}

@@ -1,44 +1,111 @@
-import { db } from '@/db';
-import type { Vote } from '@/db/types';
-import { legislators, votes } from "@/db/schema";
-import { eq, exists, InferSelectModel } from 'drizzle-orm';
+import { cache } from "react";
+import { db } from "@/db";
+import { and, asc, desc, eq, getTableColumns, gt, lt } from "drizzle-orm";
+import {
+  billsInCta as bills,
+  congressesInCta as congresses,
+  legislatorCongressSummaryInCta as summary,
+  peopleInCta as people,
+  termsInCta as terms,
+  voteMetaInCta as voteMeta,
+  votesInCta as votes,
+} from "@/db/cta/schema";
 
-const _allLegislators = db
-  .select()
-  .from(legislators)
-  .where(exists(
-    db.select()
-      .from(votes)
-      .where(eq(votes.legislatorId, legislators.id))))
-  .as('all_legislators')
+const summaryColumns = { ...getTableColumns(summary), name: people.name };
 
-export const stateLegislators = (stateCode: string) => db
-  .select()
-  .from(_allLegislators)
-  .where(eq(_allLegislators.state, stateCode))
-  .execute();
+export const getLegislatorSummaries = cache(async (congress: number) =>
+  db
+    .select(summaryColumns)
+    .from(summary)
+    .innerJoin(people, eq(people.bioguideId, summary.bioguideId))
+    .where(eq(summary.congress, congress))
+    .orderBy(asc(people.lastName), asc(people.name))
+);
 
-export const legislator = (id: string) => db
-  .select()
-  .from(_allLegislators)
-  .where(eq(_allLegislators.id, id))
-  .limit(1)
-  .execute();
+export type LegislatorSummary = Awaited<
+  ReturnType<typeof getLegislatorSummaries>
+>[number];
 
-export const legislatorByBioguide = (id: string) => db
+export const getPerson = cache(async (bioguideId: string) => {
+  const [row] = await db
     .select()
-    .from(_allLegislators)
-    .where(eq(_allLegislators.bioguideId, id))
-    .limit(1)
-    .execute();
+    .from(people)
+    .where(eq(people.bioguideId, bioguideId))
+    .limit(1);
+  return row ?? null;
+});
 
-export const allLegislators = db.select().from(_allLegislators).execute();
+export const getPersonByLisId = cache(async (lisId: string) => {
+  const [row] = await db
+    .select()
+    .from(people)
+    .where(eq(people.lisId, lisId))
+    .limit(1);
+  return row ?? null;
+});
 
-export const votesByLegislator = (id: string): Promise<Vote[]> => db
-  .select()
-  .from(votes)
-  .where(eq(votes.legislatorId, id))
-  .execute();
+export const getPersonHistory = cache(async (bioguideId: string) =>
+  db
+    .select(summaryColumns)
+    .from(summary)
+    .innerJoin(people, eq(people.bioguideId, summary.bioguideId))
+    .where(eq(summary.bioguideId, bioguideId))
+    .orderBy(desc(summary.congress), asc(summary.chamber))
+);
 
-// export type Legislator = Awaited<typeof allLegislators>[number]; <-- this extracts the resolved type directly
-export type Legislator = InferSelectModel<typeof legislators>;
+export const getTermsInCongress = cache(
+  async (bioguideId: string, congress: number) =>
+    db
+      .select(getTableColumns(terms))
+      .from(terms)
+      .innerJoin(congresses, eq(congresses.congress, congress))
+      .where(
+        and(
+          eq(terms.bioguideId, bioguideId),
+          lt(terms.startDate, congresses.endDate),
+          gt(terms.endDate, congresses.startDate)
+        )
+      )
+      .orderBy(desc(terms.startDate))
+);
+
+export const getMemberVotes = cache(
+  async (bioguideId: string, congress: number) =>
+    db
+      .select({
+        voteId: voteMeta.voteId,
+        chamber: voteMeta.chamber,
+        date: voteMeta.date,
+        category: voteMeta.category,
+        question: voteMeta.question,
+        result: voteMeta.result,
+        billId: voteMeta.billId,
+        nominationTitle: voteMeta.nominationTitle,
+        position: votes.position,
+        outcome: votes.outcome,
+        dPosition: voteMeta.dPosition,
+        rPosition: voteMeta.rPosition,
+      })
+      .from(votes)
+      .innerJoin(voteMeta, eq(voteMeta.voteId, votes.voteId))
+      .where(
+        and(eq(votes.bioguideId, bioguideId), eq(voteMeta.congress, congress))
+      )
+      .orderBy(desc(voteMeta.date))
+);
+
+export type MemberVote = Awaited<ReturnType<typeof getMemberVotes>>[number];
+
+export const getSponsoredBills = cache(
+  async (bioguideId: string, congress: number) =>
+    db
+      .select({
+        billId: bills.billId,
+        title: bills.title,
+        shortTitle: bills.shortTitle,
+        status: bills.status,
+      })
+      .from(bills)
+      .where(and(eq(bills.sponsorId, bioguideId), eq(bills.congress, congress)))
+      .orderBy(asc(bills.billType), asc(bills.number))
+);

@@ -7,6 +7,7 @@ interface ChipProps {
   href: string;
   style?: ChipStyle;
   additionalClassNames?: string[];
+  title?: string;
 }
 
 const STYLE_TITLES: Record<ChipStyle, string> = {
@@ -23,6 +24,7 @@ const Chip: React.FC<ChipProps> = ({
   href,
   style,
   additionalClassNames = [],
+  title,
   ...props
 }) => {
   const classes  = [
@@ -61,7 +63,7 @@ const Chip: React.FC<ChipProps> = ({
     <Link
       href={href}
       className={classes.join(" ")}
-      title={STYLE_TITLES[style!]}
+      title={title ?? STYLE_TITLES[style!]}
       {...props}
     >
       {children}

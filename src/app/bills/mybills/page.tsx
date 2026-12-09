@@ -1,30 +1,14 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { cookies } from "next/headers";
 import PageHeader from "@/app/components/PageHeader";
-import { fetchBulkBills } from "@/server/actions/bills";
-import { useFavoriteBills } from "@/exports/favoriteBills";
+import { getBillsById } from "@/db/queries/rollCalls";
 import SlicedBillList from "@/app/components/SlicedBillList";
-import { sliceBills, type SlicedBillRecord } from "@/exports/bills";
+import { sliceBills } from "@/exports/bills";
 
-export default function MyBills() {
-  const [slicedBills, setSlicedBills] = useState<SlicedBillRecord>();
-
-  const favoriteBills = useFavoriteBills();
-
-  // When the list of bills is updated, fetch the bills.
-  useEffect(() => {
-    const getBills = async () => {
-      const bills = await fetchBulkBills(favoriteBills);
-      const slicedBills = sliceBills(bills);
-      setSlicedBills(slicedBills);
-    };
-
-    if (favoriteBills.length > 0) {
-      getBills();
-    }
-  }, [favoriteBills]);
+export default async function MyBills() {
+  const raw = (await cookies()).get("billList")?.value ?? "";
+  const favoriteBills = decodeURIComponent(raw).split(",").filter(Boolean);
+  const slicedBills = sliceBills(await getBillsById(favoriteBills));
 
   return (
     <>
@@ -62,7 +46,7 @@ export default function MyBills() {
             to add favorite bills.
           </p>
         )}
-        {favoriteBills.length > 0 && slicedBills && <SlicedBillList slicedBills={slicedBills} />}
+        {favoriteBills.length > 0 && <SlicedBillList slicedBills={slicedBills} />}
       </section>
     </>
   );

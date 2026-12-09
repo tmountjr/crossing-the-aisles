@@ -1,37 +1,26 @@
 "use client";
 
 import Chip from "@/app/components/Chip";
-import { useState, useEffect } from "react";
-import { Legislator } from "@/db/queries/legislators";
-import { AllowedChambers, AllowedParties } from "@/db/types";
-import { fetchLegislators } from "@/server/actions/legislators";
+import { useState } from "react";
+import { chamberName } from "@/lib/format";
+import { legislatorHref } from "@/lib/routes";
+import type { LegislatorSummary } from "@/db/queries/legislators";
 
 interface LegislatorListProps {
-  state: string;
-  chamber?: AllowedChambers;
-  party?: AllowedParties;
+  congress: number;
+  members: LegislatorSummary[];
 }
 
+export const seatLabel = (m: Pick<LegislatorSummary, "chamber" | "state" | "district">) =>
+  m.chamber === "h" ? `${m.state}-${m.district ? m.district : "AL"}` : m.state;
+
 const LegislatorList: React.FC<LegislatorListProps> = ({
-  state,
-  chamber,
-  party,
+  congress,
+  members,
 }) => {
-  const [legisData, setLegisData] = useState<Legislator[]>([]);
   const [expanded, setExpanded] = useState(false);
 
-  const shouldCollapse = legisData.length > 15;
-
-  useEffect(() => {
-    const chamberToFetch = chamber === "all" ? undefined : chamber;
-    const partyToFetch = party === "all" ? undefined : party;
-    const fetchData = async () => {
-      const data = await fetchLegislators(state, chamberToFetch, partyToFetch);
-      setLegisData(data);
-    };
-
-    fetchData();
-  }, [state, chamber, party]);
+  const shouldCollapse = members.length > 15;
 
   return (
     <section className="w-full mt-10 flex flex-col">
@@ -45,20 +34,15 @@ const LegislatorList: React.FC<LegislatorListProps> = ({
         }`}
       >
         <div className="flex flex-row flex-wrap mt-2">
-          {legisData.map((leg) => {
-            const c = leg.termType === "sen" ? "Senate" : "House";
-
-            return (
-              <Chip
-                key={leg.id}
-                href={`/legislator/${leg.id}`}
-                style={leg.party === "D" ? "dem" : leg.party === "R" ? "rep" : "ind"}
-              >
-                {c} - {leg.name} ({leg.party}, {leg.state}
-                {leg.termType === "rep" ? `-${leg.district}` : ""})
-              </Chip>
-            );
-          })}
+          {members.map((m) => (
+            <Chip
+              key={`${m.bioguideId}-${m.chamber}`}
+              href={legislatorHref(congress, m.bioguideId)}
+              style={m.party === "D" ? "dem" : m.party === "R" ? "rep" : "ind"}
+            >
+              {chamberName(m.chamber)} - {m.name} ({m.party}, {seatLabel(m)})
+            </Chip>
+          ))}
         </div>
         {!expanded && shouldCollapse && (
           <div className="absolute bottom-0 w-full h-[30px] bg-gradient-to-t to-transparent from-background"></div>
