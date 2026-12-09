@@ -4,7 +4,6 @@ import { fetchBillList } from "@/server/actions/bills";
 import SlicedBillList from "@/app/components/SlicedBillList";
 import Link from "next/link";
 
-export const revalidate = 3600; // 1h
 
 export default async function BillsPage() {
   const billsResponse = await fetchBillList();

@@ -39,7 +39,6 @@ export const metadata: Metadata = {
 };
 
 // Revalidate at most every 1 hour.
-export const revalidate = 3600;
 
 export default async function RootLayout({
   children,

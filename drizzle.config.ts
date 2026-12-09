@@ -4,9 +4,9 @@ import { defineConfig } from 'drizzle-kit'
 config({ path: ".env.local" })
 
 export default defineConfig({
-  out: './drizzle',
-  schema: './src/db/schema.ts',
-  schemaFilter: ['public', 'site_meta'],
+  out: './src/db/cta',
+  schema: './src/db/cta/schema.ts',
+  schemaFilter: ['cta'],
   dialect: 'postgresql',
   dbCredentials: {
     url: process.env.DATABASE_URL!,
