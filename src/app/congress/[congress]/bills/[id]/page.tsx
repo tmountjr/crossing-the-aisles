@@ -10,9 +10,7 @@ import { congressPath, legislatorHref } from "@/lib/routes";
 
 type Params = Promise<{ congress: string; id: string }>;
 
-export async function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 const crossingNote = (v: RollCall) => {
   if (!v.contested) return "bipartisan";

@@ -3,9 +3,7 @@ import { getLatestCongress } from "@/db/queries/congress";
 import { getPerson, getPersonByLisId } from "@/db/queries/legislators";
 import { legislatorHref } from "@/lib/routes";
 
-export async function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 export default async function OldLegislatorPage(props: {
   params: Promise<{ id: string }>;

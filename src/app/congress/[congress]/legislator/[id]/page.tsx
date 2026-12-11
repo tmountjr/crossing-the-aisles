@@ -14,9 +14,7 @@ import {
 
 type Params = Promise<{ congress: string; id: string }>;
 
-export async function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(props: {
   params: Params;

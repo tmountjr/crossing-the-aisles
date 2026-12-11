@@ -1,9 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { billHref, congressFromId } from "@/lib/routes";
 
-export async function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 export default async function OldBillPage(props: {
   params: Promise<{ id: string }>;
